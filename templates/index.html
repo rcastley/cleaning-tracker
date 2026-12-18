@@ -378,7 +378,8 @@
 
     <!-- =========== SETTINGS TAB =========== -->
     <section x-show="tab === 'settings'" class="settings-view">
-      <div class="settings-grid">
+      <div class="settings-layout">
+      <div class="settings-column">
 
       <!-- Rates -->
       <details class="settings-panel" open>
@@ -439,73 +440,15 @@
             <textarea id="field-config-business_address" x-model="config.business_address" rows="2"
               class="form-control w-100 border border-light-subtle rounded-3 px-2 py-2 fs-6"></textarea>
           </div>
-          <div class="d-grid columns-two gap-3">
-            <div>
-              <label for="field-config-business_email" class="d-block caption fw-medium text-secondary mb-1">Email</label>
-              <input id="field-config-business_email" type="email" x-model="config.business_email"
-                class="form-control w-100 border border-light-subtle rounded-3 px-2 py-2 fs-6">
-            </div>
-            <div>
-              <label for="field-config-business_phone" class="d-block caption fw-medium text-secondary mb-1">Phone</label>
-              <input id="field-config-business_phone" type="tel" x-model="config.business_phone"
-                class="form-control w-100 border border-light-subtle rounded-3 px-2 py-2 fs-6">
-            </div>
+          <div>
+            <label for="field-config-business_email" class="d-block caption fw-medium text-secondary mb-1">Email</label>
+            <input id="field-config-business_email" type="email" x-model="config.business_email"
+              class="form-control w-100 border border-light-subtle rounded-3 px-2 py-2 fs-6">
           </div>
-        </div>
-      </details>
-
-      <!-- Clients -->
-      <details class="settings-panel">
-        <summary class="px-3 py-2 fw-medium text-dark user-select-none d-flex align-items-center justify-content-between">
-          Clients
-          <span class="icon text-secondary lead-size" x-html="icons.expand_more"></span>
-        </summary>
-        <div class="px-3 pb-3">
-          <!-- Existing clients -->
-          <div class="stack-small mb-3">
-            <template x-for="c in clients" :key="c.id">
-              <div class="d-flex align-items-center justify-content-between py-2 border-bottom border-light-subtle">
-                <div class="flex-fill min-width-zero">
-                  <div class="small fw-medium text-dark" x-text="c.name"></div>
-                  <div class="caption text-secondary" x-text="(c.address || '').replace(/\n/g, ', ')"></div>
-                </div>
-                <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                  <div class="text-end">
-                    <input type="number" step="0.1" min="0" :aria-label="'Default miles for ' + c.name" :value="c.default_miles || 0"
-                      @change="updateClientMiles(c.id, $event.target.value)"
-                      class="form-control mileage-width text-end small border border-light-subtle rounded px-1 py-1">
-                    <div class="caption text-secondary">miles</div>
-                  </div>
-                  <button x-show="clients.length > 1" @click="deleteClient(c.id)" :aria-label="'Delete client ' + c.name" title="Delete client" class="btn icon-button delete-button">
-                    <span class="icon fs-5" x-html="icons.delete"></span>
-                  </button>
-                </div>
-              </div>
-            </template>
-          </div>
-          <!-- Add new -->
-          <div class="border-top border-light-subtle pt-2 stack-medium">
-            <div class="caption fw-semibold text-secondary text-uppercase">New client</div>
-            <div>
-              <label for="field-newClientName" class="d-block caption fw-medium text-secondary mb-1">Client name</label>
-              <input id="field-newClientName" type="text" x-model="newClientName" placeholder="e.g. Jane Smith"
-                class="form-control w-100 border border-light-subtle rounded-3 px-2 py-2 fs-6">
-            </div>
-            <div>
-              <label for="field-newClientAddress" class="d-block caption fw-medium text-secondary mb-1">Address (optional)</label>
-              <textarea id="field-newClientAddress" x-model="newClientAddress" rows="2"
-                class="form-control w-100 border border-light-subtle rounded-3 px-2 py-2 fs-6"></textarea>
-            </div>
-            <div>
-              <label for="field-newClientMiles" class="d-block caption fw-medium text-secondary mb-1">Default miles (round trip)</label>
-              <input id="field-newClientMiles" type="number" step="0.1" min="0" x-model.number="newClientMiles"
-                class="form-control w-100 border border-light-subtle rounded-3 px-2 py-2 fs-6">
-              <div class="caption text-secondary mt-1">Filled in automatically when logging work for this client.</div>
-            </div>
-            <button @click="addClient()" :disabled="!newClientName.trim()"
-              class="btn btn-outline-primary w-100">
-              Add client
-            </button>
+          <div>
+            <label for="field-config-business_phone" class="d-block caption fw-medium text-secondary mb-1">Phone</label>
+            <input id="field-config-business_phone" type="tel" x-model="config.business_phone"
+              class="form-control w-100 border border-light-subtle rounded-3 px-2 py-2 fs-6">
           </div>
         </div>
       </details>
@@ -549,24 +492,85 @@
         </div>
       </details>
 
-      </div>
       <!-- Save button -->
       <div class="settings-save">
-      <button @click="saveConfig()" :disabled="saving"
-        class="btn w-100 btn-primary text-white fw-semibold py-2 rounded-3 fs-6 mb-3">
-        <span x-text="saving ? 'Saving…' : 'Save settings'"></span>
-      </button>
+        <button @click="saveConfig()" :disabled="saving"
+          class="btn w-100 btn-primary text-white fw-semibold py-2 rounded-3 fs-6">
+          <span x-text="saving ? 'Saving…' : 'Save settings'"></span>
+        </button>
+      </div>
 
       </div>
+      <div class="settings-column">
+
+      <!-- Clients -->
+      <details class="settings-panel">
+        <summary class="px-3 py-2 fw-medium text-dark user-select-none d-flex align-items-center justify-content-between">
+          Clients
+          <span class="icon text-secondary lead-size" x-html="icons.expand_more"></span>
+        </summary>
+        <div class="px-3 pb-3">
+          <!-- Existing clients -->
+          <div class="client-list mb-3">
+            <template x-for="c in clients" :key="c.id">
+              <div class="client-row">
+                <div class="flex-fill min-width-zero">
+                  <div class="small fw-medium text-dark" x-text="c.name"></div>
+                  <div class="caption text-secondary" x-text="(c.address || '').replace(/\n/g, ', ')"></div>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                  <div class="client-miles">
+                    <input type="number" step="0.1" min="0" :aria-label="'Default miles for ' + c.name" :value="c.default_miles || 0"
+                      @change="updateClientMiles(c.id, $event.target.value)"
+                      class="form-control mileage-width text-end small border border-light-subtle rounded px-1 py-1">
+                    <span class="caption text-secondary" aria-hidden="true">mi</span>
+                  </div>
+                  <button x-show="clients.length > 1" @click="deleteClient(c.id)" :aria-label="'Delete client ' + c.name" title="Delete client" class="btn icon-button delete-button">
+                    <span class="icon fs-5" x-html="icons.delete"></span>
+                  </button>
+                </div>
+              </div>
+            </template>
+          </div>
+          <!-- Add new -->
+          <div class="border-top border-light-subtle pt-3 stack-medium">
+            <div class="caption fw-semibold text-secondary text-uppercase">New client</div>
+            <div>
+              <label for="field-newClientName" class="d-block caption fw-medium text-secondary mb-1">Client name</label>
+              <input id="field-newClientName" type="text" x-model="newClientName" placeholder="e.g. Jane Smith"
+                class="form-control w-100 border border-light-subtle rounded-3 px-2 py-2 fs-6">
+            </div>
+            <div>
+              <label for="field-newClientAddress" class="d-block caption fw-medium text-secondary mb-1">Address (optional)</label>
+              <textarea id="field-newClientAddress" x-model="newClientAddress" rows="2"
+                class="form-control w-100 border border-light-subtle rounded-3 px-2 py-2 fs-6"></textarea>
+            </div>
+            <div>
+              <label for="field-newClientMiles" class="d-block caption fw-medium text-secondary mb-1">Default miles (round trip)</label>
+              <input id="field-newClientMiles" type="number" step="0.1" min="0" x-model.number="newClientMiles"
+                class="form-control w-100 border border-light-subtle rounded-3 px-2 py-2 fs-6">
+              <div class="caption text-secondary mt-1">Filled in automatically when logging work for this client.</div>
+            </div>
+            <button @click="addClient()" :disabled="!newClientName.trim()"
+              class="btn btn-outline-primary w-100">
+              Add client
+            </button>
+          </div>
+        </div>
+      </details>
+
       <!-- Download a copy of saved data to this device. -->
       <section class="backup-panel" aria-labelledby="backup-title">
         <h2 id="backup-title" class="fw-semibold text-dark mb-2">Back up your data</h2>
-        <p class="small text-secondary mb-2">Download a ZIP copy of your saved work entries, expenses, clients, invoices and settings.</p>
+        <p class="small text-secondary mb-3">Download a ZIP copy of your saved work entries, expenses, clients, invoices and settings.</p>
         <button @click="downloadBackup()" :disabled="backupBusy || saving" :aria-busy="backupBusy" class="btn btn-outline-primary w-100" x-text="backupBusy ? 'Preparing backup…' : 'Download backup'"></button>
-        <p class="small text-secondary mt-2">Save any settings changes first. Keep the ZIP file private—it includes client and payment details. To restore a backup, contact the person who manages this app.</p>
+        <p class="small text-secondary mt-3">Save any settings changes first. Keep the ZIP file private—it includes client and payment details. To restore a backup, contact the person who manages this app.</p>
         <p x-show="backupStatus" x-text="backupStatus" role="status" class="alert alert-success mt-2"></p>
         <p x-show="backupError" x-text="backupError" role="alert" class="alert alert-danger mt-2"></p>
       </section>
+
+      </div>
+      </div>
     </section>
     </div>
   </main>
