@@ -239,16 +239,16 @@ and `node tests/test_editor.cjs`.
 In **Reports → Custom dates**, select the start and end dates. Reports update when
 those dates or the client change. **Try again** appears only if loading fails.
 Both dates are included, and ranges can span months or years. Select a client and
-choose **View Invoice** to print or save as PDF using your browser. Expense-only
-periods can also be invoiced. Custom invoice references use
-`PREFIX-YYYYMMDD-YYYYMMDD`; monthly invoice references are unchanged.
+choose **View invoice** to review a draft and issue a fixed copy with a unique
+sequential reference (`PREFIX-YYYY-000001`), ready to print or save as PDF.
+Expense-only periods can also be invoiced.
 
 Run report checks with `.venv/bin/python -m unittest discover -s tests`
 and `node tests/test_reports.cjs`.
 
 ### Mobile usability
 
-- **Add entry** has today/yesterday shortcuts, side-by-side time fields, overnight
+- **Add entry** has side-by-side time fields, overnight
   guidance, penny-precision expenses and a saved-entry confirmation. Failed saves
   retain the draft and repeated taps cannot submit a second request while saving.
 - **History** supports search by client, date, description or amount, a client

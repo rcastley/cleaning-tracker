@@ -3,8 +3,6 @@
 from datetime import datetime, timezone, timedelta
 import calendar
 import fcntl
-import os
-import tempfile
 import uuid
 import math
 import hashlib
@@ -180,20 +178,8 @@ def _invoice():
     entries = _filter_by_client(entries, client_id)
     expenses = _filter_by_client(expenses, client_id)
 
-    if start is not None:
-        month_entries = _filter_by_dates(entries, start, end)
-        month_expenses = _filter_by_dates(expenses, start, end)
-    else:
-        month_entries = [
-            e for e in entries
-            if datetime.fromisoformat(e["date"]).year == year
-            and datetime.fromisoformat(e["date"]).month == month
-        ]
-        month_expenses = [
-            e for e in expenses
-            if datetime.fromisoformat(e["date"]).year == year
-            and datetime.fromisoformat(e["date"]).month == month
-        ]
+    month_entries = _filter_by_dates(entries, period_start, period_end)
+    month_expenses = _filter_by_dates(expenses, period_start, period_end)
 
     issued = None
     if request.method == 'POST':
@@ -211,18 +197,7 @@ def _invoice():
     if issued:
         issued['html'] = html
         saved.append(issued)
-        # Keep previously issued invoices intact if a write is interrupted.
-        temporary = None
-        try:
-            with tempfile.NamedTemporaryFile(mode='w', dir=INVOICES_FILE.parent, delete=False) as output:
-                temporary = output.name
-                json.dump(saved, output, indent=2)
-                output.flush()
-                os.fsync(output.fileno())
-            os.replace(temporary, INVOICES_FILE)
-        finally:
-            if temporary and os.path.exists(temporary):
-                os.unlink(temporary)
+        save_json(INVOICES_FILE, saved)
         return redirect(url_for('invoice', id=invoice_id), code=303)
     return html
 
@@ -394,7 +369,9 @@ def get_config():
 
 @app.route("/api/config", methods=["PUT"])
 def update_config():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error='Send a JSON object.'), 400
     config = load_config()
     for key in data:
         if key in DEFAULT_CONFIG:
@@ -414,9 +391,11 @@ def list_clients():
 
 @app.route("/api/clients", methods=["POST"])
 def create_client():
-    data = request.get_json(force=True)
-    if "name" not in data or not data["name"].strip():
-        abort(400, "Enter a client name.")
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error='Send a JSON object.'), 400
+    if not isinstance(data.get("name"), str) or not data["name"].strip():
+        return jsonify(error="Enter a client name."), 400
     clients = load_json(CLIENTS_FILE, list(DEFAULT_CLIENTS))
 
     client = {
@@ -432,7 +411,9 @@ def create_client():
 
 @app.route("/api/clients/<client_id>", methods=["PUT"])
 def update_client(client_id):
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error='Send a JSON object.'), 400
     clients = load_json(CLIENTS_FILE, list(DEFAULT_CLIENTS))
     for c in clients:
         if c["id"] == client_id:
@@ -444,7 +425,7 @@ def update_client(client_id):
                 c["default_miles"] = float(data["default_miles"])
             save_json(CLIENTS_FILE, clients)
             return jsonify(c)
-    abort(404, "Client not found")
+    return jsonify(error="Client not found."), 404
 
 
 @app.route("/api/clients/<client_id>", methods=["DELETE"])
@@ -480,16 +461,10 @@ def monthly_report():
     available_months = sorted(set((d.year, d.month) for d in all_dates), reverse=True)
 
     if year and month:
-        month_entries = [
-            e for e in entries
-            if datetime.fromisoformat(e["date"]).year == year
-            and datetime.fromisoformat(e["date"]).month == month
-        ]
-        month_expenses = [
-            e for e in expenses
-            if datetime.fromisoformat(e["date"]).year == year
-            and datetime.fromisoformat(e["date"]).month == month
-        ]
+        start = datetime(year, month, 1).date()
+        end = datetime(year, month, calendar.monthrange(year, month)[1]).date()
+        month_entries = _filter_by_dates(entries, start, end)
+        month_expenses = _filter_by_dates(expenses, start, end)
     else:
         month_entries = []
         month_expenses = []
@@ -567,11 +542,8 @@ def taxyear_report():
         ty_entries = []
         ty_expenses = []
 
-    total_hours = sum(record_minutes(e) for e in ty_entries) / 60
-    total_labour = sum(e["amount"] for e in ty_entries)
-    total_expenses_val = sum(e["amount"] for e in ty_expenses)
-    total_miles = sum(e.get("miles", 0) for e in ty_entries)
-    mileage_allowance = calculate_hmrc_mileage_allowance(total_miles)
+    totals = _report_totals(ty_entries, ty_expenses, config)
+    mileage_allowance = calculate_hmrc_mileage_allowance(totals["total_miles"])
 
     # Monthly breakdown
     monthly = {}
@@ -607,16 +579,9 @@ def taxyear_report():
 
     return jsonify({
         "available_tax_years": [{"year": ty, "label": get_tax_year_label(ty, tsm)} for ty in tax_years],
-        "sessions": len(ty_entries),
-        "total_hours": round(total_hours, 2),
-        "total_hours_fmt": format_hours(total_hours),
-        "total_labour": round(total_labour, 2),
-        "total_expenses": round(total_expenses_val, 2),
-        "total_amount": round(total_labour + total_expenses_val, 2),
-        "total_miles": round(total_miles, 1),
+        **{k: totals[k] for k in ("sessions", "total_hours", "total_hours_fmt", "total_labour", "total_expenses", "total_amount", "total_miles", "currency")},
         "mileage_allowance": mileage_allowance,
         "breakdown": breakdown,
-        "currency": config["currency_symbol"],
     })
 
 

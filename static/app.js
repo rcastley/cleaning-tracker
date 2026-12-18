@@ -114,11 +114,6 @@ function app() {
       if (!iso) return '';
       return new Date(iso.slice(0, 10) + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     },
-    setLogDate(offset) {
-      const date = new Date();
-      date.setDate(date.getDate() + offset);
-      this[this.logMode === 'work' ? 'workDate' : 'expDate'] = localDate(date);
-    },
     setRangePreset(preset) {
       const end = new Date(), start = new Date(end);
       if (preset === 'week') start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
@@ -279,10 +274,7 @@ function app() {
       finally { this.bootLoading = false; }
     },
 
-    async loadConfig() { this.config = await this.api('/api/config'); },
     async loadClients() { this.clients = await this.api('/api/clients'); },
-    async loadEntries() { this.entries = await this.api('/api/entries'); },
-    async loadExpenses() { this.expenses = await this.api('/api/expenses'); },
 
     onTabSwitch(id) {
       document.body.scrollTop = 0;
@@ -454,36 +446,24 @@ function app() {
       finally { this.deleteBusy = false; }
     },
 
-    deleteEntry(id) {
+    deleteEntry(id) { this.confirmRecordDelete('work', id); },
+    deleteExpense(id) { this.confirmRecordDelete('expense', id); },
+    confirmRecordDelete(kind, id) {
       this.deleteError = '';
-      const entry = this.entries.find(e => e.id === id);
-      const summary = entry ? this.clientName(entry.client_id) + ' · ' + this.fullDate(entry.date) + ' · ' + (this.config.currency_symbol || '£') + entry.amount.toFixed(2) + '. ' : '';
+      const work = kind === 'work';
+      const list = work ? 'entries' : 'expenses';
+      const label = work ? 'work entry' : 'expense';
+      const record = this[list].find(r => r.id === id);
+      const summary = record ? this.clientName(record.client_id) + ' · ' + this.fullDate(record.date) + ' · ' + (this.config.currency_symbol || '£') + record.amount.toFixed(2) + '. ' : '';
       this.deleteConfirm = {
         show: true,
-        title: 'Delete this work entry?',
+        title: 'Delete this ' + label + '?',
         detail: summary + 'This cannot be undone.',
-        button: 'Delete work entry',
+        button: 'Delete ' + label,
         action: async () => {
-          await this.api('/api/entries/' + encodeURIComponent(id), 'DELETE');
-          this.showToast('Work entry deleted', 'success');
-          this.entries = this.entries.filter(e => e.id !== id);
-          this.historyPage = this.currentHistoryPage;
-        }
-      };
-    },
-    deleteExpense(id) {
-      this.deleteError = '';
-      const expense = this.expenses.find(e => e.id === id);
-      const summary = expense ? this.clientName(expense.client_id) + ' · ' + this.fullDate(expense.date) + ' · ' + (this.config.currency_symbol || '£') + expense.amount.toFixed(2) + '. ' : '';
-      this.deleteConfirm = {
-        show: true,
-        title: 'Delete this expense?',
-        detail: summary + 'This cannot be undone.',
-        button: 'Delete expense',
-        action: async () => {
-          await this.api('/api/expenses/' + encodeURIComponent(id), 'DELETE');
-          this.showToast('Expense deleted', 'success');
-          this.expenses = this.expenses.filter(e => e.id !== id);
+          await this.api('/api/' + list + '/' + encodeURIComponent(id), 'DELETE');
+          this.showToast((work ? 'Work entry' : 'Expense') + ' deleted', 'success');
+          this[list] = this[list].filter(r => r.id !== id);
           this.historyPage = this.currentHistoryPage;
         }
       };
@@ -580,12 +560,6 @@ function app() {
       let diff = (eh * 60 + em) - (sh * 60 + sm);
       if (diff < 0) diff += 24 * 60;
       return diff / 60;
-    },
-
-    fmtDate(iso) {
-      if (!iso) return '';
-      const [y, m, d] = iso.split('-');
-      return d + '/' + m;
     },
 
     fmtHours(h) {

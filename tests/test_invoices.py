@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from datetime import datetime
@@ -67,7 +68,7 @@ class InvoiceTests(unittest.TestCase):
     def test_failed_write_preserves_previously_issued_invoices(self):
         self.client.post(self.query)
         original = webapp.INVOICES_FILE.read_bytes()
-        with patch.object(webapp.os, 'replace', side_effect=OSError('simulated write failure')):
+        with patch.object(os, 'replace', side_effect=OSError('simulated write failure')):
             with self.assertRaises(OSError):
                 with webapp.app.test_request_context(self.query.replace('client_id=a', 'client_id=b'), method='POST'):
                     webapp.invoice()

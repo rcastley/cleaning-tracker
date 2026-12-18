@@ -71,5 +71,20 @@ class CreationTests(unittest.TestCase):
         self.assertEqual(load_json(webapp.EXPENSES_FILE, [])[0]['amount'], 3.49)
 
 
+    def test_client_and_config_errors_return_json(self):
+        for method, url, data, status in (
+                ('post', '/api/clients', {'name': '   '}, 400),
+                ('post', '/api/clients', {'name': 123}, 400),
+                ('put', '/api/clients/missing', {'name': 'X'}, 404),
+                ('put', '/api/config', None, 400)):
+            if data is None:
+                response = getattr(self.client, method)(url, data='{', content_type='application/json')
+            else:
+                response = getattr(self.client, method)(url, json=data)
+            self.assertEqual(response.status_code, status)
+            self.assertEqual(response.mimetype, 'application/json')
+            self.assertIn('error', response.get_json())
+
+
 if __name__ == '__main__':
     unittest.main()

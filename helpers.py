@@ -1,6 +1,8 @@
 """Shared business logic for Cleaning Tracker — zero Streamlit dependencies."""
 
 import json
+import os
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -63,31 +65,24 @@ def load_json(path, default):
 
 
 def save_json(path, data):
-    """Save data to a JSON file."""
-    with open(path, "w") as f:
-        json.dump(data, f, indent=2)
+    """Atomically save data to a JSON file so interrupted writes never corrupt it."""
+    path = Path(path)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as output:
+            temporary = output.name
+            json.dump(data, output, indent=2)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def load_config():
     """Load configuration, merging with defaults for forward-compatibility."""
     return {**DEFAULT_CONFIG, **load_json(CONFIG_FILE, {})}
-
-
-# ---------------------------------------------------------------------------
-# Client helpers
-# ---------------------------------------------------------------------------
-
-def get_client_by_id(clients, client_id):
-    """Get a client by ID."""
-    for client in clients:
-        if client["id"] == client_id:
-            return client
-    return clients[0] if clients else {"id": "default", "name": "Unknown", "address": ""}
-
-
-def get_client_names(clients):
-    """Get dict of client names to IDs for dropdown."""
-    return {client["name"]: client["id"] for client in clients}
 
 
 # ---------------------------------------------------------------------------
@@ -114,10 +109,6 @@ def calculate_minutes(start_time, end_time):
         diff_minutes = end_minutes - start_minutes
 
     return diff_minutes
-
-
-def calculate_hours(start_time, end_time):
-    return calculate_minutes(start_time, end_time) / 60
 
 
 def record_minutes(entry):
@@ -154,11 +145,6 @@ def format_hours(hours):
     """Format hours as hours and minutes."""
     h, m = divmod(round(hours * 60), 60)
     return f"{h}h {m}m"
-
-
-def generate_invoice_number(year, month, config):
-    """Generate an invoice number based on year and month."""
-    return f"{config['invoice_prefix']}-{year}{month:02d}"
 
 
 def calculate_hmrc_mileage_allowance(total_miles):
@@ -206,14 +192,10 @@ def generate_invoice_html(month_entries, month_expenses, selected_year, selected
             }
         )
 
-    class Config:
-        def __init__(self, d):
-            self.__dict__.update(d)
-
     template = jinja_env.get_template("invoice.html")
     return template.render(
-        config=Config(config),
-        client=Config(client),
+        config=config,
+        client=client,
         issued=issued,
         invoice_number=issued['number'] if issued else 'DRAFT',
         invoice_date=issued['invoice_date'] if issued else 'Assigned when issued',

@@ -25,7 +25,7 @@ vm.runInContext(readFileSync('static/app.js', 'utf8'), context);
   app.changeHistoryPage(1);
   assert.equal(app.visibleHistory.length, 10);
   assert.ok(app.visibleHistory.every(e => !firstPage.includes(e.id)));
-  assert.equal(app.historyResultLabel, '11–20 of 23 records');
+  assert.equal(app.historyResultLabel, '11–20 of 23 entries');
   app.changeHistoryPage(1);
   assert.equal(app.visibleHistory.length, 3);
   app.changeHistoryPage(1);
