@@ -96,6 +96,7 @@
         }
         th.right, td.right {
             text-align: right;
+            font-variant-numeric: tabular-nums;
         }
         td {
             padding: 5px 8px;
@@ -132,6 +133,7 @@
             padding: 4px 0;
             font-size: 10px;
             border-bottom: 1px solid #e5e7eb;
+            font-variant-numeric: tabular-nums;
         }
         .total-row.grand-total {
             font-size: 14px;
@@ -145,8 +147,8 @@
         .payment-details {
             background: #eff6ff;
             padding: 10px 12px;
-            border-radius: 4px;
-            border-left: 3px solid #2563eb;
+            border-radius: 6px;
+            border: 1px solid #bfdbfe;
         }
         .payment-title {
             font-weight: bold;
@@ -215,7 +217,7 @@
         <p>Issued invoice. This saved copy keeps its original details and dates.</p>
         {% else %}
         <form method="post"><button type="submit">Issue invoice</button></form>
-        <p>Review this draft. Issuing saves a fixed copy with a unique reference, ready to print or save as PDF.</p>
+        <p>Draft preview. Issuing locks this copy with an invoice number so you can print or save it as a PDF.</p>
         {% endif %}
     </div>
     <div class="header">
@@ -329,7 +331,7 @@
             <span>{{ config.account_name }}</span>
             <span class="payment-label">Sort Code:</span>
             <span>{{ config.sort_code }}</span>
-            <span class="payment-label">Account No:</span>
+            <span class="payment-label">Account number:</span>
             <span>{{ config.account_number }}</span>
         </div>
         <div class="payment-note">

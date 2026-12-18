@@ -198,7 +198,7 @@ def _invoice():
     issued = None
     if request.method == 'POST':
         if not month_entries and not month_expenses:
-            abort(400, 'There are no records to invoice for this period')
+            abort(400, 'There are no work entries or expenses to invoice for this period.')
         now = datetime.now()
         invoice_id = uuid.uuid4().hex
         issued = dict(id=invoice_id, key=key,
@@ -236,7 +236,7 @@ def _validate_record(data, work=False):
     errors = {}
     clients = load_json(CLIENTS_FILE, list(DEFAULT_CLIENTS))
     if not any(c['id'] == data.get('client_id') for c in clients):
-        errors['client_id'] = 'Select an existing client.'
+        errors['client_id'] = 'Select a client from the list.'
     try:
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(data.get('date', ''))):
             raise ValueError
@@ -250,13 +250,13 @@ def _validate_record(data, work=False):
             raise ValueError
         data[numeric] = value
     except (ValueError, TypeError, OverflowError):
-        errors[numeric] = 'Enter miles of zero or more.' if work else 'Enter an amount greater than zero.'
+        errors[numeric] = 'Enter 0 or more miles.' if work else 'Enter an amount greater than zero.'
     if work:
         for field in ('start_time', 'end_time'):
             if not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', str(data.get(field, ''))):
                 errors[field] = 'Enter a valid time.'
         if not errors.get('start_time') and not errors.get('end_time') and data['start_time'] == data['end_time']:
-            errors['end_time'] = 'End time must differ from start time.'
+            errors['end_time'] = 'End time must be different from start time.'
     elif not isinstance(data.get('description'), str):
         errors['description'] = 'Enter a description (or leave it blank).'
     return errors
@@ -276,7 +276,7 @@ def _update_record(path, record_id, work=False):
     records = load_json(path, [])
     record = next((r for r in records if r['id'] == record_id), None)
     if record is None:
-        return jsonify(error='This record no longer exists.'), 404
+        return jsonify(error='This entry no longer exists. Refresh to see your latest entries.'), 404
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify(error='Send a JSON object.'), 400
@@ -416,7 +416,7 @@ def list_clients():
 def create_client():
     data = request.get_json(force=True)
     if "name" not in data or not data["name"].strip():
-        abort(400, "Missing required field: name")
+        abort(400, "Enter a client name.")
     clients = load_json(CLIENTS_FILE, list(DEFAULT_CLIENTS))
 
     client = {

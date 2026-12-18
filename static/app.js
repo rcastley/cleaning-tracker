@@ -47,8 +47,8 @@ function app() {
     deleteBusy: false,
     deleteError: '',
 
-    get pageTitle() { return { log: 'Add an entry', reports: 'Reports & invoices', history: 'Your history', settings: 'Settings' }[this.tab]; },
-    get pageDescription() { return { log: 'Keep your hours and expenses up to date.', reports: 'Choose a period. Check your totals. Create an invoice.', history: 'Find, review and update your saved records.', settings: 'Manage your business, clients and payment details.' }[this.tab]; },
+    get pageTitle() { return { log: 'Add an entry', reports: 'Reports & invoices', history: 'History', settings: 'Settings' }[this.tab]; },
+    get pageDescription() { return { log: 'Keep your hours and expenses up to date.', reports: 'Review your totals and create client invoices.', history: 'Find, edit or delete your saved entries.', settings: 'Manage your business, clients and payment details.' }[this.tab]; },
     get historySearching() { return !!this.historySearch.trim(); },
     get historyClientRecords() {
       const records = this.historyMode === 'work' ? this.sortedEntries : this.sortedExpenses;
@@ -70,9 +70,10 @@ function app() {
     get currentHistoryPage() { return Math.min(Math.max(1, this.historyPage), this.historyPageCount); },
     get historyResultLabel() {
       const count = this.filteredHistory.length;
-      if (!count) return '0 records';
+      if (!count) return '0 entries';
+      if (count === 1) return '1 entry';
       const first = (this.currentHistoryPage - 1) * this.historyPageSize + 1;
-      return first + '–' + Math.min(first + this.historyPageSize - 1, count) + ' of ' + count + ' records';
+      return first + '–' + Math.min(first + this.historyPageSize - 1, count) + ' of ' + count + ' entries';
     },
     get visibleHistory() {
       const start = (this.currentHistoryPage - 1) * this.historyPageSize;
@@ -103,11 +104,11 @@ function app() {
         (this.periodData.sessions > 0 || this.periodData.expenses.length > 0);
     },
     get invoiceHint() {
-      if (!this.reportClientId) return 'Select one client to create an invoice.';
-      if (this.rangeLoading || this.reportLoading) return 'Your report is loading…';
-      if (this.reportError || (this.reportMode === 'range' && !this.rangeReady)) return 'Choose a valid period and load your report first.';
-      if (!this.canInvoice) return 'No work or expenses to invoice for this period.';
-      return 'Review and issue a draft, or reprint the saved invoice.';
+      if (!this.reportClientId) return 'Select a client above to create an invoice.';
+      if (this.rangeLoading || this.reportLoading) return 'Loading report…';
+      if (this.reportError || (this.reportMode === 'range' && !this.rangeReady)) return 'Select a valid date range to view an invoice.';
+      if (!this.canInvoice) return 'No work entries or expenses to invoice for this period.';
+      return 'Opens in a new tab. Review and issue a draft, or reprint a saved invoice.';
     },
     fullDate(iso) {
       if (!iso) return '';
@@ -224,7 +225,7 @@ function app() {
         if (index >= 0) records.splice(index, 1, updated);
         this.historyPage = this.currentHistoryPage;
         this.finishEditing();
-        this.showToast(work ? 'Entry updated' : 'Expense updated', 'success');
+        this.showToast(work ? 'Work entry updated' : 'Expense updated', 'success');
         // Reports fetch current data whenever opened; invoices are rendered from saved records.
       } catch (error) {
         this.editor.errors = error.fields || {};
@@ -241,7 +242,7 @@ function app() {
     backupBusy: false,
     backupError: '',
     backupStatus: '',
-    deleteConfirm: { show: false, type: '', action: () => {} },
+    deleteConfirm: { show: false, title: '', detail: '', button: 'Delete', action: () => {} },
 
     toast: { show: false, msg: '', type: 'success' },
 
@@ -297,7 +298,7 @@ function app() {
       if (this.saving) return;
       this.logError = '';
       if (!this.logClientId || !this.workDate || !this.workStart || !this.workEnd || this.workStart === this.workEnd || !Number.isFinite(Number(this.workMiles)) || Number(this.workMiles) < 0) {
-        this.logError = 'Choose a client and date, different start and end times, and miles of zero or more.';
+        this.logError = 'Choose a client and date, enter different start and end times, and set miles to 0 or more.';
         return;
       }
       this.saving = true;
@@ -455,11 +456,16 @@ function app() {
 
     deleteEntry(id) {
       this.deleteError = '';
+      const entry = this.entries.find(e => e.id === id);
+      const summary = entry ? this.clientName(entry.client_id) + ' · ' + this.fullDate(entry.date) + ' · ' + (this.config.currency_symbol || '£') + entry.amount.toFixed(2) + '. ' : '';
       this.deleteConfirm = {
-        show: true, type: 'entry',
+        show: true,
+        title: 'Delete this work entry?',
+        detail: summary + 'This cannot be undone.',
+        button: 'Delete work entry',
         action: async () => {
           await this.api('/api/entries/' + encodeURIComponent(id), 'DELETE');
-          this.showToast('Entry deleted', 'success');
+          this.showToast('Work entry deleted', 'success');
           this.entries = this.entries.filter(e => e.id !== id);
           this.historyPage = this.currentHistoryPage;
         }
@@ -467,8 +473,13 @@ function app() {
     },
     deleteExpense(id) {
       this.deleteError = '';
+      const expense = this.expenses.find(e => e.id === id);
+      const summary = expense ? this.clientName(expense.client_id) + ' · ' + this.fullDate(expense.date) + ' · ' + (this.config.currency_symbol || '£') + expense.amount.toFixed(2) + '. ' : '';
       this.deleteConfirm = {
-        show: true, type: 'expense',
+        show: true,
+        title: 'Delete this expense?',
+        detail: summary + 'This cannot be undone.',
+        button: 'Delete expense',
         action: async () => {
           await this.api('/api/expenses/' + encodeURIComponent(id), 'DELETE');
           this.showToast('Expense deleted', 'success');
@@ -482,27 +493,35 @@ function app() {
       this.saving = true;
       try {
         this.config = await this.api('/api/config', 'PUT', this.config);
-        this.showToast('Settings saved!', 'success');
+        this.showToast('Settings saved', 'success');
       } catch (e) {
-        this.showToast('Failed to save', 'error');
+        this.showToast('Unable to save settings. Please try again.', 'error');
       }
       this.saving = false;
     },
 
     async addClient() {
       if (!this.newClientName.trim()) return;
-      await this.api('/api/clients', 'POST', { name: this.newClientName, address: this.newClientAddress, default_miles: this.newClientMiles });
-      this.newClientName = '';
-      this.newClientAddress = '';
-      this.newClientMiles = 0;
-      this.showToast('Client added!', 'success');
-      this.loadClients();
+      try {
+        await this.api('/api/clients', 'POST', { name: this.newClientName, address: this.newClientAddress, default_miles: this.newClientMiles });
+        this.newClientName = '';
+        this.newClientAddress = '';
+        this.newClientMiles = 0;
+        this.showToast('Client added', 'success');
+        this.loadClients();
+      } catch (e) {
+        this.showToast(e.message || 'Unable to add client. Please try again.', 'error');
+      }
     },
 
     deleteClient(id) {
       this.deleteError = '';
+      const client = this.clients.find(c => c.id === id);
       this.deleteConfirm = {
-        show: true, type: 'client',
+        show: true,
+        title: client ? 'Delete ' + client.name + '?' : 'Delete this client?',
+        detail: 'They will be removed from your client list. Existing work entries and expenses will not be deleted. This cannot be undone.',
+        button: 'Delete client',
         action: async () => {
           await this.api('/api/clients/' + encodeURIComponent(id), 'DELETE');
           this.showToast('Client deleted', 'success');
@@ -545,9 +564,13 @@ function app() {
     },
 
     async updateClientMiles(clientId, miles) {
-      await this.api('/api/clients/' + encodeURIComponent(clientId), 'PUT', { default_miles: parseFloat(miles) || 0 });
-      this.showToast('Miles updated', 'success');
-      this.loadClients();
+      try {
+        await this.api('/api/clients/' + encodeURIComponent(clientId), 'PUT', { default_miles: parseFloat(miles) || 0 });
+        this.showToast('Default miles updated', 'success');
+        this.loadClients();
+      } catch (e) {
+        this.showToast('Unable to update miles. Please try again.', 'error');
+      }
     },
 
     calcHours(start, end) {

@@ -18,14 +18,17 @@ vm.runInContext(readFileSync('static/app.js', 'utf8'), context);
   assert.equal(app.visibleHistory.length, 10);
   app.historyClientId = 'a';
   assert.equal(app.filteredHistory.length, 12);
+  assert.equal(app.historyResultLabel, '1–10 of 12 entries');
   assert.equal(app.historyTotal, 180);
   app.historyMode = 'expenses';
   app.historySearch = 'CLOTH';
   assert.equal(app.filteredHistory.length, 1);
+  assert.equal(app.historyResultLabel, '1 entry');
   app.historySearch = '3.49';
   assert.equal(app.historyTotal, 3.49);
   app.historySearch = 'missing';
   assert.equal(app.filteredHistory.length, 0);
+  assert.equal(app.historyResultLabel, '0 entries');
 
   app.logClientId = 'a';
   app.expAmount = 3.49;
@@ -50,6 +53,9 @@ vm.runInContext(readFileSync('static/app.js', 'utf8'), context);
   assert.match(app.logError, /different start/);
 
   app.deleteExpense('expense');
+  assert.equal(app.deleteConfirm.title, 'Delete this expense?');
+  assert.equal(app.deleteConfirm.button, 'Delete expense');
+  assert.match(app.deleteConfirm.detail, /Long client name/);
   app.api = async () => { throw new Error('Offline'); };
   await app.confirmDelete();
   assert.equal(app.deleteConfirm.show, true);
@@ -59,6 +65,16 @@ vm.runInContext(readFileSync('static/app.js', 'utf8'), context);
   await app.confirmDelete();
   assert.equal(app.deleteConfirm.show, false);
   assert.equal(app.expenses.length, 1);
+
+  const toasts = [];
+  app.showToast = (msg, type) => toasts.push({ msg, type });
+  app.newClientName = 'Jane';
+  app.api = async () => { throw new Error('Offline'); };
+  await app.addClient();
+  assert.equal(toasts.at(-1).type, 'error');
+  await app.updateClientMiles('a', '5');
+  assert.equal(toasts.at(-1).type, 'error');
+  app.showToast = () => {};
 
   app.reportMode = 'monthly';
   app.reportClientId = 'a';
